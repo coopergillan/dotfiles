@@ -5,3 +5,4 @@ mkdir -p ~/repos
 
 # symlink the files from repo to the local machine
 ln -s ${PWD}/dotfiles/tmux.conf ~/.tmux.conf
+ln -s ${PWD}/dotfiles/gitconfig ~/.gitconfig
