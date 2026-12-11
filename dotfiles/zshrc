@@ -1,0 +1,160 @@
+# Set up the prompt
+
+# autoload -Uz promptinit
+# promptinit
+# prompt adam1
+
+autoload -U colors
+colors
+
+autoload -U select-word-style
+select-word-style bash
+
+_git_user() {
+  local user="${$(git -C "$1" config user.email)%%@*}"
+  printf "%s%s@%s" "$user" "%{$fg[black]%}" "%{$reset_color%}"
+}
+
+_git_root() {
+  git rev-parse --show-toplevel 2>/dev/null
+}
+
+_git_branch() {
+  local git_root="$1"
+  local line="$2"
+  local branch="???"
+  local ahead=''
+  local behind=''
+
+  case "$line" in
+    \#\#\ HEAD*)
+      branch="$(git -C "$git_root" tag --points-at HEAD)"
+      [[ -z "$branch" ]] && branch="$(git -C "$git_root" rev-parse --short HEAD)"
+      branch="%{$fg[yellow]%}${branch}%{$reset_color%}"
+      ;;
+   *)
+     branch="${line#\#\# }"
+     branch="%{$fg[green]%}${branch%%...*}%{$reset_color%}"
+     ahead="$(echo "$line" | sed -En 's/.*ahead ([0-9]+).*/\1/p')"
+     behind="$(echo "$line" | sed -En 's/.*behind ([0-9]+).*/\1/p')"
+     [[ -n "$ahead" ]] && ahead="%{$fg_bold[white]%}↑%{$reset_color%}$ahead"
+     [[ -n "$behind" ]] && behind="%{$fg_bold[white]%}↓%{$reset_color%}$behind"
+     ;;
+  esac
+
+  printf "%s%s%s" "$branch" "$ahead" "$behind"
+}
+
+_git_status() {
+  local git_root="$1"
+  local -i untracked=0
+  local -i modified=0
+  local -i staged=0
+  local branch=""
+  local output=""
+  local line
+
+  for line in "${(@f)$(git -C "$git_root" status --porcelain -b 2>/dev/null)}"; do
+    case "$line" in
+      \#\#*)
+        branch="$(_git_branch "$git_root" "$line")" ;;
+    \?\?*)
+      ((untracked++)) || true;;
+    U?*|?U*|DD*|AA*|\ M*|\ D*)
+      ((modified++)) || true;;
+    ?M*|?D*)
+      ((modified++)) || true
+      ((staged++)) || true;;
+    ??*)
+      ((staged++)) || true;;
+    esac
+  done
+
+  output="$branch"
+
+  [[ $staged -gt 0 ]] && output="${output} %{$fg_bold[green]%}S%{$fg_no_bold[black]%}:%{$reset_color$fg[green]%}$staged%{$reset_color%}"
+  [[ $modified -gt 0 ]] && output="${output} %{$fg_bold[red]%}M%{$fg_no_bold[black]%}:%{$reset_color$fg[red]%}$modified%{$reset_color%}"
+  [[ $untracked -gt 0 ]] && output="${output} %{$fg_bold[yellow]%}?%{$fg_no_bold[black]%}:%{$reset_color$fg[yellow]%}$untracked%{$reset_color%}"
+
+  printf "%s" "$output"
+}
+
+_git_prompt() {
+  local git_root="$(_git_root)"
+  [[ -z "$git_root" ]] && return
+  printf " %s%s" "$(_git_user "$git_root")" "$(_git_status "$git_root")"
+}
+
+# Set up the command prompt output
+setopt PROMPT_SUBST
+export PROMPT='%{$fg_bold[green]%}%m:%{$fg_bold[blue]%}%~%{$fg_bold[green]%}$(_git_prompt) %{$reset_color%}%#%{$fg_bold[gray]%}%1(j. (%j).)%{$reset_color%} '
+
+# Keep 200 lines of history
+setopt HIST_IGNORE_DUPS
+export HISTSIZE=200
+export HISTFILE=~/.zsh_history
+export SAVEHIST=200
+
+export LOCALE="en_US.UTF-8"
+export LANG="en_US.UTF-8"
+export LC_ALL="C.UTF-8"
+
+export CLICOLOR=1
+export LSCOLORS=ExFxCxDxBxegedabagacad
+
+export EDITOR=nvim
+
+export LESS="XFR"
+
+# setopt histignorealldups sharehistory
+
+# Use emacs keybindings even if EDITOR is set to nvim
+bindkey -e
+
+# Delete a whole word backwards, but stop at forward slashes
+_backward-kill-word() {
+  local WORDCHARS=${WORDCHARS/\//}
+  zle backward-kill-word
+}
+zle -N _backward-kill-word
+
+# Ctrl-W deletes whole words backwards
+bindkey '^W'   _backward-kill-word
+
+autoload edit-command-line
+zle -N edit-command-line
+bindkey '^X^e' edit-command-line
+
+# Ctrl-U and Ctrl-u delete characters before the cursor
+bindkey '^U'   backward-kill-line
+bindkey '%u'   backward-kill-line
+
+bindkey '^i'   expand-or-complete-prefix
+
+stty stop undef
+stty start undef
+
+[[ -s "${HOME}/.aliases" ]] && source "${HOME}/.aliases"
+
+# Everything below here came by default after installing zsh
+# Use modern completion system
+autoload -Uz compinit
+compinit
+
+zstyle ':completion:*' auto-description 'specify: %d'
+zstyle ':completion:*' completer _expand _complete _correct _approximate
+zstyle ':completion:*' format 'Completing %d'
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*' menu select=2
+eval "$(dircolors -b)"
+zstyle ':completion:*:default' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' list-colors ''
+zstyle ':completion:*' list-prompt %SAt %p: Hit TAB for more, or the character to insert%s
+zstyle ':completion:*' matcher-list '' 'm:{a-z}={A-Z}' 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=* l:|=*'
+zstyle ':completion:*' menu select=long
+zstyle ':completion:*' select-prompt %SScrolling active: current selection at %p%s
+zstyle ':completion:*' use-compctl false
+zstyle ':completion:*' verbose true
+
+zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
+zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
