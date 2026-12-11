@@ -134,7 +134,21 @@ bindkey '^i'   expand-or-complete-prefix
 stty stop undef
 stty start undef
 
+# Add the minimal aliases in use
 [[ -s "${HOME}/.aliases" ]] && source "${HOME}/.aliases"
+
+# Add the gitconfig
+[[ -s "${HOME}/.git.plugin.zsh" ]] && source "${HOME}/.git.plugin.zsh"
+
+# Add cargo to $PATH
+case ":${PATH}:" in
+  *:"$HOME/.cargo/bin":*)
+    ;;
+  *)
+    # Prepend path in case a system-installed rustc needs to be overridden
+    export PATH="$HOME/.cargo/bin:$PATH"
+    ;;
+esac
 
 # Everything below here came by default after installing zsh
 # Use modern completion system
