@@ -1,4 +1,5 @@
 # Add simple git aliases
+alias g='git'
 alias ga='git add'
 alias gaa='git add --all'
 alias gapa='git add --patch'
