@@ -1,0 +1,10 @@
+# Add simple git aliases
+alias ga='git add'
+alias gaa='git add --all'
+alias gapa='git add --patch'
+alias gb='git branch'
+alias gba='git branch --all'
+alias gc='git commit --verbose'
+alias gd='git diff'
+alias gl='git log'
+alias gs='git status'
